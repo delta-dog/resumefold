@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { resilientStorage, type StorageIssue } from "../src/lib/storage";
-import { containsKeyword, keywordMatch, suggestKeywords } from "../src/lib/ats/check";
+import { checkResume, containsKeyword, keywordMatch, suggestKeywords } from "../src/lib/ats/check";
 import { emptyResume, parseResume } from "../src/lib/schema";
 
 test("matches whole terms, punctuation, phrases and common abbreviations", () => {
@@ -98,6 +98,9 @@ test("blocked storage and storage quota failures keep current drafts in memory",
   full.setItem("draft", '{"keywords":"SQL"}');
   assert.equal(full.getItem("draft"), '{"keywords":"SQL"}');
   assert.equal(issues.at(-1), "full");
+  const firefoxFull = resilientStorage(() => ({ getItem: () => null, setItem: () => { throw { name: "NS_ERROR_DOM_QUOTA_REACHED" }; }, removeItem: () => {} }), (issue) => issues.push(issue));
+  firefoxFull.setItem("draft", '{"keywords":"Go"}');
+  assert.equal(issues.at(-1), "full");
 });
 
 test("corrupt stored JSON is preserved while new changes use memory", () => {
@@ -137,4 +140,20 @@ test("scores an uploaded file by what a parser reads, not by the draft layout", 
   assert.ok(clean.score > designer.score);
   assert.ok(!clean.issues.some((issue) => issue.id.startsWith("U")), JSON.stringify(clean.issues));
   assert.equal(checkUpload("Just a paragraph of text with nothing else in it.").issues.find((issue) => issue.id === "U1")?.severity, "fail");
+});
+
+test("checkResume reports senior template two-page cap and missing education fields accurately", () => {
+  const r = emptyResume();
+  r.meta.template = "senior";
+  r.contact = { fullName: "Alex Morgan", headline: "", email: "alex@example.com", phone: "415-555-0142", location: "Boston, MA", website: "", linkedin: "", github: "" };
+  r.experience = [{ id: "e1", title: "Staff Engineer", company: "Acme", location: "Remote", start: "2024-01", end: "", current: true, bullets: ["Built platform serving 10M users."] }];
+  r.education = [{ id: "ed1", school: "", degree: "", field: "", location: "", start: "", end: "", gpa: "", details: [] }];
+  r.summary = Array.from({ length: 1150 }, () => "word").join(" ");
+  const report = checkResume(r);
+  const lengthIssue = report.issues.find((issue) => issue.id === "P1");
+  assert.ok(lengthIssue);
+  assert.match(lengthIssue.title, /probably over two pages/);
+  const eduIssue = report.issues.find((issue) => issue.id === "D0");
+  assert.ok(eduIssue);
+  assert.match(eduIssue.title, /missing school and degree/);
 });

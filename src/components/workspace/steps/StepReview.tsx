@@ -30,19 +30,26 @@ export function StepReview({ goTo }: { goTo: (s: StepId) => void }) {
   // The moment: when the score crosses into "ready", lift the sheet for a beat.
   const wasReady = useRef(report.ready);
   useEffect(() => {
-    if (report.ready && !wasReady.current) {
+    const crossedReady = report.ready && !wasReady.current;
+    wasReady.current = report.ready;
+    if (crossedReady) {
       setLift(true);
       const t = setTimeout(() => setLift(false), 1400);
-      return () => clearTimeout(t);
+      return () => {
+        clearTimeout(t);
+        setLift(false);
+      };
     }
-    wasReady.current = report.ready;
   }, [report.ready, setLift]);
   useEffect(() => {
     // first arrival on the step while already ready: a gentler lift
     if (report.ready) {
       setLift(true);
       const t = setTimeout(() => setLift(false), 900);
-      return () => clearTimeout(t);
+      return () => {
+        clearTimeout(t);
+        setLift(false);
+      };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -433,14 +440,19 @@ function Exports() {
   const edited = Boolean(r.meta.latexSource.trim());
 
   const importJson = (file: File) => {
-    file.text().then((t) => {
-      try {
-        replace(parseResume(JSON.parse(t)));
-        setNote("Imported. This replaced the draft you had open.");
-      } catch {
-        setNote("That file isn't a resume export from here.");
-      }
-    });
+    file.text().then(
+      (t) => {
+        try {
+          replace(parseResume(JSON.parse(t)));
+          setNote("Imported. This replaced the draft you had open.");
+        } catch {
+          setNote("That file isn't a resume export from here.");
+        }
+      },
+      () => {
+        setNote("Could not read that file. Please try again.");
+      },
+    );
   };
 
   return (

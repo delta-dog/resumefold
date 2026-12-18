@@ -189,8 +189,9 @@ export function checkResume(r: Resume): AtsReport {
   if (starts.length > 1 && !issues.some((x) => x.id === "E-order")) passes.push({ id: "E-order", title: "Reverse-chronological order" });
 
   r.education.forEach((e, i) => {
-    if (!e.school.trim() || !e.degree.trim())
-      issues.push({ id: `D${i}`, severity: "warn", title: `Education ${i + 1}: missing ${!e.school.trim() ? "school" : "degree"}`, detail: "Degree parsers look for both.", step: "education" });
+    const missing = [!e.school.trim() ? "school" : "", !e.degree.trim() ? "degree" : ""].filter(Boolean);
+    if (missing.length)
+      issues.push({ id: `D${i}`, severity: "warn", title: `Education ${i + 1}: missing ${missing.join(" and ")}`, detail: "Degree parsers look for both.", step: "education" });
     scanBullets(e.details);
   });
   r.projects.forEach((p) => scanBullets(p.bullets));
@@ -233,13 +234,14 @@ export function checkResume(r: Resume): AtsReport {
 
   // ---- Length ----
   const yrs = yearsOfExperience(r);
-  const wordCap = yrs >= 8 || r.meta.template === "senior" ? 1100 : 620;
+  const twoPage = yrs >= 8 || r.meta.template === "senior";
+  const wordCap = twoPage ? 1100 : 620;
   if (words > wordCap)
     issues.push({
       id: "P1",
       severity: "info",
-      title: `Roughly ${words} words, which is probably over ${yrs >= 8 ? "two pages" : "one page"}`,
-      detail: yrs >= 8 ? "Roles older than ten years can be a single line each." : "Under about eight years of experience, one page is the norm. Cut the oldest bullets first.",
+      title: `Roughly ${words} words, which is probably over ${twoPage ? "two pages" : "one page"}`,
+      detail: twoPage ? "Roles older than ten years can be a single line each." : "Under about eight years of experience, one page is the norm. Cut the oldest bullets first.",
       step: "experience",
     });
 

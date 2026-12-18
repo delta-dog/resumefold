@@ -133,9 +133,11 @@ export async function renderDocx(r: Resume): Promise<Blob> {
                 ...(p.tech ? [new TextRun({ text: ` | ${p.tech}`, italics: true, size: base, font })] : []),
               ],
               fmtRange(p.start, p.end) || p.link,
-              40,
+              p.link && (p.start || p.end) ? 0 : 40,
             ),
           );
+          if (p.link && (p.start || p.end))
+            children.push(new Paragraph({ children: [new TextRun({ text: p.link, italics: true, size: base, font })], spacing: { after: 40 } }));
           children.push(...bullets(p.bullets));
           children.push(new Paragraph({ spacing: { after: 60 } }));
         }

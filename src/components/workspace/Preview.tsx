@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ResumeDocument } from "@/lib/templates/html/ResumeDocument";
 import { RESUME_CSS, RESUME_FONTS_URL } from "@/lib/templates/html/styles";
+import { sanitizeCss } from "@/lib/export/html";
 import { useFocusStore } from "@/lib/focus";
 import type { Resume } from "@/lib/schema";
 
@@ -91,7 +92,7 @@ export function Preview({
       <link rel="stylesheet" href={RESUME_FONTS_URL} />
       <style dangerouslySetInnerHTML={{ __html: RESUME_CSS }} />
       {resume.meta.style.css && (
-        <style dangerouslySetInnerHTML={{ __html: resume.meta.style.css }} />
+        <style dangerouslySetInnerHTML={{ __html: sanitizeCss(resume.meta.style.css) }} />
       )}
       <div
         className="mx-auto transition-[height] duration-200"

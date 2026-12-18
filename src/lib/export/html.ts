@@ -16,7 +16,7 @@ export function wrapPrintHtml(sheetHtml: string, paper: "letter" | "a4", title: 
 @page { size: ${size}; margin: 0; }
 html, body { margin: 0; padding: 0; background: #fff; }
 ${RESUME_CSS}
-${extraCss}
+${sanitizeCss(extraCss)}
 </style>
 </head>
 <body>${sheetHtml}</body>
@@ -39,7 +39,7 @@ function escapeHtml(s: string) {
 /** User CSS for the sheet: no imports, no closing tags, no external fetches. */
 export function sanitizeCss(css: string): string {
   return css
-    .replace(/<\/?style[^>]*>/gi, "")
+    .replace(/<\/?style\b[^>]*>?/gi, "")
     .replace(/@import[^;]*;?/gi, "")
     .replace(/url\s*\([^)]*\)/gi, "none")
     .replace(/expression\s*\(/gi, "(");
