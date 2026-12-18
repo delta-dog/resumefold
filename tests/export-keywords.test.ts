@@ -13,7 +13,10 @@ import { exportDetails, resumeFilename, safeFilenameBase } from "../src/lib/expo
 import { cleanPdfMetadata } from "../src/lib/export/pdf-metadata";
 import { renderPdf, type PdfFontLoader } from "../src/lib/export/pdf-document";
 import { renderDocx } from "../src/lib/export/docx";
+import { sanitizeCss, wrapPrintHtml } from "../src/lib/export/html";
 import { latexForExport } from "../src/lib/latex/source";
+import { tex } from "../src/lib/templates/latex/common";
+import { renderLatex } from "../src/lib/templates/latex";
 
 const fonts: PdfFontLoader = async (family, face) => new Uint8Array(await readFile(new URL(`../public/fonts/pdf/${family}-${face}.ttf`, import.meta.url)));
 
@@ -160,4 +163,54 @@ test("DOCX and generated LaTeX use chosen metadata; hand edits survive", async (
   assert.ok(latexForExport(resume).files["resume.tex"].includes("pdfauthor={Alex Morgan}"));
   resume.meta.latexSource = "HAND EDITED";
   assert.equal(latexForExport(resume).files["resume.tex"], "HAND EDITED");
+});
+
+test("LaTeX escaping handles backslashes without double-escaping and resists replacement patterns", () => {
+  assert.equal(tex("C:\\Users\\Alex & {100%}"), "C:\\textbackslash{}Users\\textbackslash{}Alex \\& \\{100\\%\\}");
+  assert.ok(!tex("\\foo").includes("\\{\\}"));
+
+  const resume = emptyResume();
+  resume.contact.fullName = "Alex O'Neil";
+  resume.summary = "UNIQUEBODYMARKER";
+  resume.meta.exportSettings = { filename: "", title: "Role $' $` $$ Resume", author: "Alex $' Morgan" };
+  const generated = latexForExport(resume).files["resume.tex"];
+  assert.equal(generated.split("UNIQUEBODYMARKER").length - 1, 1);
+  assert.equal(generated.split("\\begin{document}").length - 1, 1);
+  assert.ok(generated.includes("pdftitle={Role \\$' \\$` \\$\\$ Resume}"));
+  assert.ok(generated.includes("pdfauthor={Alex \\$' Morgan}"));
+
+  resume.education = [{ id: "e1", school: "State U", degree: "B.S.", field: "CS", location: "", start: "", end: "", gpa: "3.9", details: [] }];
+  const cols = renderLatex(resume, "columns").files["resume.tex"];
+  assert.ok(cols.includes("{\\small\\color{muted}GPA 3.9}"));
+  assert.ok(!cols.includes("$\\cdot$\\hspace{3pt} GPA 3.9"));
+});
+
+test("print HTML sanitizes custom CSS and DOCX retains project links alongside dates", async () => {
+  const malicious = "</style><script>alert(1)</script>@import url(https://evil.test/x.css); body { background: url(https://evil.test/p.png); width: expression(1); } .rs { color: red; }";
+  const cleaned = sanitizeCss(malicious);
+  assert.ok(!/<\/?style/i.test(cleaned));
+  assert.ok(!/@import/i.test(cleaned));
+  assert.ok(!/url\s*\(/i.test(cleaned));
+  assert.ok(!/expression\s*\(/i.test(cleaned));
+  assert.ok(cleaned.includes(".rs { color: red; }"));
+
+  const printable = wrapPrintHtml("<article class=\"rs\">Resume</article>", "letter", "Resume", malicious);
+  assert.equal(printable.split("</style>").length - 1, 1);
+  assert.ok(!printable.includes("@import"));
+
+  const resume = emptyResume();
+  resume.contact.fullName = "Alex Morgan";
+  resume.projects = [{
+    id: "p1",
+    name: "Ledgerlite",
+    link: "github.com/alex/ledgerlite",
+    tech: "Go, SQLite",
+    start: "2024-01",
+    end: "2024-06",
+    bullets: ["Built embedded ledger."],
+  }];
+  const zip = await JSZip.loadAsync(await (await renderDocx(resume)).arrayBuffer());
+  const xml = await zip.file("word/document.xml")!.async("string");
+  assert.ok(xml.includes("Jan 2024"));
+  assert.ok(xml.includes("github.com/alex/ledgerlite"));
 });

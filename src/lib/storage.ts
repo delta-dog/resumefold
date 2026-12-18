@@ -25,7 +25,10 @@ export function resilientStorage(access: () => Pick<Storage, "getItem" | "setIte
       memory.set(key, value);
       if (fallback) return;
       try { access().setItem(key, value); }
-      catch (error) { fail(error instanceof Error && error.name === "QuotaExceededError" ? "full" : "unavailable"); }
+      catch (error) {
+        const name = typeof error === "object" && error !== null && "name" in error ? (error as { name?: unknown }).name : undefined;
+        fail(name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED" ? "full" : "unavailable");
+      }
     },
     removeItem(key) {
       memory.delete(key);

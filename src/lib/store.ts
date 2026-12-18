@@ -107,6 +107,7 @@ export const useResumeStore = create<ResumeStore>()(
 
       duplicateDraft: (id) => {
         const src = get().drafts[id];
+        if (!src) return get().activeId;
         const d = makeDraft(structuredClone(src.resume), `${src.name} (copy)`);
         set((s) => {
           s.drafts[d.id] = d;

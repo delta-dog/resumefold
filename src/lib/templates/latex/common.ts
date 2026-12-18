@@ -8,21 +8,33 @@ export type LatexOutput = {
   engine: "pdflatex" | "xelatex" | "lualatex";
 };
 
-/** Escape user text for LaTeX. Order matters: backslash first. */
+const TEX_ESCAPES: Record<string, string> = {
+  "\\": "\\textbackslash{}",
+  "&": "\\&",
+  "%": "\\%",
+  "$": "\\$",
+  "#": "\\#",
+  "_": "\\_",
+  "{": "\\{",
+  "}": "\\}",
+  "~": "\\textasciitilde{}",
+  "^": "\\textasciicircum{}",
+  "—": "---",
+  "–": "--",
+  "“": "``",
+  "”": "''",
+  "‘": "`",
+  "’": "'",
+  "…": "\\ldots{}",
+  "<": "\\textless{}",
+  ">": "\\textgreater{}",
+  "|": "\\textbar{}",
+};
+
+/** Escape user text for LaTeX in a single pass so replacement braces are not re-escaped. */
 export function tex(s: string): string {
   return s
-    .replace(/\\/g, "\\textbackslash{}")
-    .replace(/([&%$#_{}])/g, "\\$1")
-    .replace(/~/g, "\\textasciitilde{}")
-    .replace(/\^/g, "\\textasciicircum{}")
-    .replace(/—/g, "---")
-    .replace(/–/g, "--")
-    .replace(/[“”]/g, (m) => (m === "“" ? "``" : "''"))
-    .replace(/[‘’]/g, (m) => (m === "‘" ? "`" : "'"))
-    .replace(/…/g, "\\ldots{}")
-    .replace(/</g, "\\textless{}")
-    .replace(/>/g, "\\textgreater{}")
-    .replace(/\|/g, "\\textbar{}")
+    .replace(/[\\&%$#_{}~^—–“”‘’…<>|]/g, (ch) => TEX_ESCAPES[ch])
     .replace(/[^\x00-\x7F]/g, (ch) => {
       // Let inputenc/utf8 handle common Latin-1; strip anything exotic (emoji) so pdflatex doesn't choke.
       return ch.charCodeAt(0) < 0x250 ? ch : "";

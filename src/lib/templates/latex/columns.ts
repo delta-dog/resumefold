@@ -18,7 +18,8 @@ export function renderColumns(r: Resume): LatexOutput {
         r.education
           .map((e) => {
             const deg = [e.degree, e.field].filter(Boolean).join(" in ");
-            return `\\textbf{${tex(e.school)}}\\par\n${tex(deg)}\\par\n{\\small\\color{muted}${range(e.start, e.end)}${e.gpa ? ` \\hspace{3pt}$\\cdot$\\hspace{3pt} GPA ${tex(e.gpa)}` : ""}}\\par\\vspace{6pt}\n`;
+            const meta = [range(e.start, e.end), e.gpa ? `GPA ${tex(e.gpa)}` : ""].filter(Boolean).join(" \\hspace{3pt}$\\cdot$\\hspace{3pt} ");
+            return `\\textbf{${tex(e.school)}}\\par\n${tex(deg)}\\par\n{\\small\\color{muted}${meta}}\\par\\vspace{6pt}\n`;
           })
           .join("")
       : "",

@@ -50,6 +50,11 @@ function getWorker(): Worker {
   };
   worker.onerror = (e) => {
     readyReject?.(new Error(e.message));
+    readyPromise = null;
+    readyResolve = null;
+    readyReject = null;
+    worker?.terminate();
+    worker = null;
     for (const [, cb] of pending) cb({ error: e.message });
     pending.clear();
   };
@@ -87,6 +92,9 @@ export async function compileLocal(files: Record<string, string>, main: string):
   });
   const ms = Math.round(performance.now() - t0);
   if ("error" in r) return { ok: false, log: r.error, ms };
-  if (r.ok) return { ok: true, pdf: (r.pdf as unknown as Uint8Array).buffer as ArrayBuffer, ms };
+  if (r.ok) {
+    const bytes = r.pdf as unknown as Uint8Array;
+    return { ok: true, pdf: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, ms };
+  }
   return { ok: false, log: r.log, ms };
 }

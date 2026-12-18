@@ -142,7 +142,7 @@ function Studio() {
     });
     return onLocalProgress(setProgress);
   }, []);
-  const useLocal = backend === "local" && localAvail === true;
+  const useLocal = backend === "local" && localAvail === true && engine === "pdflatex";
   const askRemote =
     !useLocal && localAvail !== null && !remoteOk && !remoteDismissed;
   const canCompile = useLocal || remoteOk;
@@ -247,7 +247,7 @@ function Studio() {
   };
 
   const regenerate = (style: LatexStyleId) => {
-    const next = renderLatex(r, style).files["resume.tex"];
+    const next = latexForExport({ ...r, meta: { ...r.meta, latexStyle: style, latexSource: "" } }).files["resume.tex"];
     editor.current?.setValue(next);
     setSource(next);
     setEdited(false);

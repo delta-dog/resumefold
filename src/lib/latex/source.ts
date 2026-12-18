@@ -14,5 +14,5 @@ export function latexForExport(r: Resume): LatexOutput & { edited: boolean } {
   }
   const { title, author } = exportDetails(r);
   const metadata = `\\hypersetup{pdftitle={${tex(title)}},pdfauthor={${tex(author)}},pdfcreator={${tex(author)}},pdfproducer={}}\n`;
-  return { ...gen, files: { ...gen.files, [gen.main]: gen.files[gen.main].replace("\\begin{document}", `${metadata}\\begin{document}`) }, edited: false };
+  return { ...gen, files: { ...gen.files, [gen.main]: gen.files[gen.main].replace("\\begin{document}", () => `${metadata}\\begin{document}`) }, edited: false };
 }
